@@ -7,7 +7,7 @@ from apscheduler.schedulers.asyncio import AsyncIOScheduler
 
 from app.core.config import settings
 from app.core.logging import setup_logging
-from app.jobs.tasks import run_catalog_sync, run_price_sync
+from app.jobs.tasks import run_catalog_sync, run_dmarket_sync, run_price_sync
 
 logger = logging.getLogger(__name__)
 MISFIRE_GRACE_SECONDS = 300
@@ -45,6 +45,18 @@ def create_scheduler() -> AsyncIOScheduler:
         id="sync_catalog_on_start",
         replace_existing=True,
     )
+    if settings.dmarket_api_key and settings.dmarket_secret_key:
+        scheduler.add_job(
+            _log_failures(run_dmarket_sync),
+            "interval",
+            minutes=settings.dmarket_refresh_minutes,
+            next_run_time=datetime.now(UTC),
+            id="sync_dmarket",
+            max_instances=1,
+            coalesce=True,
+        )
+    elif settings.dmarket_api_key or settings.dmarket_secret_key:
+        logger.warning("DMarket: задайте оба ключа для запуска сбора.")
     return scheduler
 
 

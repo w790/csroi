@@ -1,6 +1,6 @@
 from decimal import Decimal
 
-from pydantic import field_validator
+from pydantic import Field, SecretStr, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -18,6 +18,9 @@ class Settings(BaseSettings):
     skinport_base_url: str = "https://api.skinport.com/v1"
     skinport_app_id: int = 730
     skinport_currency: str = "USD"
+    dmarket_api_key: SecretStr = SecretStr("")
+    dmarket_secret_key: SecretStr = SecretStr("")
+    dmarket_refresh_minutes: int = Field(default=10, ge=5)
 
     key_price_usd: Decimal = Decimal("2.49")
     price_refresh_minutes: int = 5

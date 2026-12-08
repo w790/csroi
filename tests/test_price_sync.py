@@ -4,9 +4,11 @@ from decimal import Decimal
 from typing import cast
 
 import pytest
+from pydantic import SecretStr
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.collectors.sources import CollectorError, SkinportClient
+from app.core.config import settings
 from app.domain.records import Listing, SaleWindow
 from app.jobs.worker import MISFIRE_GRACE_SECONDS, create_scheduler
 from app.repositories.prices import PriceRepository
@@ -91,13 +93,23 @@ def test_empty_listings_stop_the_sync() -> None:
         _sync(_Skinport([], history_up=True))
 
 
-def test_worker_tolerates_a_busy_event_loop() -> None:
-    async def grace_times() -> list[int]:
+@pytest.mark.parametrize("configured", [False, True])
+def test_worker_tolerates_a_busy_event_loop(
+    monkeypatch: pytest.MonkeyPatch, configured: bool
+) -> None:
+    value = SecretStr("test" if configured else "")
+    monkeypatch.setattr(settings, "dmarket_api_key", value)
+    monkeypatch.setattr(settings, "dmarket_secret_key", value)
+
+    async def grace_times() -> dict[str, int]:
         scheduler = create_scheduler()
         scheduler.start(paused=True)
         try:
-            return [job.misfire_grace_time for job in scheduler.get_jobs()]
+            return {job.id: job.misfire_grace_time for job in scheduler.get_jobs()}
         finally:
             scheduler.shutdown(wait=False)
 
-    assert asyncio.run(grace_times()) == [MISFIRE_GRACE_SECONDS] * 3
+    expected = {"sync_prices", "sync_catalog", "sync_catalog_on_start"}
+    if configured:
+        expected.add("sync_dmarket")
+    assert asyncio.run(grace_times()) == dict.fromkeys(expected, MISFIRE_GRACE_SECONDS)

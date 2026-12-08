@@ -1,12 +1,15 @@
 import asyncio
 import logging
+from datetime import UTC, datetime
 
 import httpx
 
 from app.cache.price_lock import acquire_price_lock, release_price_lock
+from app.collectors.dmarket import DMarketClient
 from app.collectors.sources import BymykelClient, SkinportClient
 from app.core.config import settings
 from app.db.session import SessionLocal
+from app.domain.constants import SOURCE_DMARKET, WEAPON_CASE_TYPE
 from app.domain.records import CrateRecord, SkinRecord
 from app.repositories.catalog import CatalogRepository
 from app.repositories.prices import PriceRepository
@@ -26,6 +29,29 @@ async def run_catalog_sync() -> dict[str, int]:
 async def run_price_sync() -> None:
     async with _price_lock:
         await _sync_prices_under_redis_lock()
+
+
+async def run_dmarket_sync() -> None:
+    async with SessionLocal() as session:
+        cases = await CatalogRepository(session).list_cases(WEAPON_CASE_TYPE)
+    if not cases:
+        logger.info("DMarket: ждём первичной загрузки каталога.")
+        return
+    async with httpx.AsyncClient(timeout=20) as client:
+        dmarket = DMarketClient(
+            client,
+            settings.dmarket_api_key.get_secret_value(),
+            settings.dmarket_secret_key.get_secret_value(),
+        )
+        listings = await dmarket.fetch_listings([case.market_hash_name for case in cases])
+    async with SessionLocal() as session:
+        await PriceRepository(session).upsert_listings(listings, datetime.now(UTC), SOURCE_DMARKET)
+        await session.commit()
+    logger.info(
+        "DMarket: котировки есть для %s из %s кейсов.",
+        sum(listing.min_price is not None for listing in listings),
+        len(listings),
+    )
 
 
 async def _sync_catalog() -> dict[str, int]:
