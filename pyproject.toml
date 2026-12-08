@@ -17,6 +17,7 @@ dependencies = [
     "apscheduler>=3.10.4,<4",
     "redis>=5.2",
     "cryptography>=51.0.1",
+    "aiogram>=3,<4",
 ]
 
 [dependency-groups]

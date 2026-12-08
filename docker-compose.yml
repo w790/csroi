@@ -61,5 +61,17 @@ services:
       redis:
         condition: service_healthy
 
+  telegram:
+    profiles: ["telegram"]
+    build: .
+    command: ["python", "-m", "app.jobs.telegram"]
+    environment:
+      DATABASE_URL: postgresql+asyncpg://csroi:csroi@postgres:5432/csroi
+      KEY_PRICE_USD: ${KEY_PRICE_USD:-2.49}
+      TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-}
+    depends_on:
+      postgres:
+        condition: service_healthy
+
 volumes:
   pgdata:
