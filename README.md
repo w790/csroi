@@ -4,6 +4,26 @@
 
 ## Запуск
 
+Все сервисы можно запустить в Docker Desktop из PowerShell:
+
+```powershell
+Copy-Item .env.example .env  # только при первом запуске, если .env ещё нет
+docker compose -p csroi up -d --build
+```
+
+Если порт 8000 занят, укажите `API_PORT=8001` в `.env` перед запуском.
+Документация API тогда доступна по адресу http://localhost:8001/docs.
+Миграции применяются автоматически; воркер при старте загружает каталог и цены.
+Первая загрузка данных занимает время, до её завершения список кейсов может быть пустым.
+
+```powershell
+docker compose -p csroi ps
+docker compose -p csroi logs --tail 50 worker
+docker compose -p csroi stop
+```
+
+Для запуска Python-процессов вне Docker:
+
 Порт 5432 на компьютере часто занят другим Postgres, поэтому контейнер открыт на 5433.
 
 ```bash
@@ -16,6 +36,27 @@ uv run uvicorn app.main:app --host 127.0.0.1 --port 8000
 ```
 
 Документация ручек: http://127.0.0.1:8000/docs
+
+## Импорт инвентаря CS2
+
+Для публичного инвентаря откройте
+`https://steamcommunity.com/inventory/<SteamID64>/730/2?l=english&count=2000`
+и сохраните ответ как `inventory.json`. SteamID64 — число из адреса профиля вида
+`https://steamcommunity.com/profiles/<SteamID64>`. Если Steam вернул `more_items: 1`,
+нужно скачать все страницы. Скрипт ниже делает это автоматически.
+
+```powershell
+uv sync --frozen
+uv run python -m scripts.export_inventory ВАШ_STEAMID64
+curl.exe -H "Content-Type: application/json" --data-binary "@inventory.json" http://localhost:8001/api/v1/inventory
+```
+
+Для стандартного порта замените `8001` на `8000`. Через Swagger тот же JSON можно
+вставить в тело запроса `POST /api/v1/inventory`.
+API объединяет предметы по точному `market_hash_name` и использует сохранённые цены Skinport:
+медиану продаж за 30 дней, затем за 90 дней, затем цену лота. `priced_value` — стоимость
+оценённых позиций, а `unpriced_quantity` — количество предметов без цены.
+При успешном импорте сохраняется снимок оценки в PostgreSQL.
 
 ## Воркер
 
