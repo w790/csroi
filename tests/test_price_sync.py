@@ -1,4 +1,5 @@
 import asyncio
+from datetime import datetime
 from decimal import Decimal
 from typing import cast
 
@@ -36,10 +37,12 @@ class _Repo:
         self.snapshots = 0
         self.windows = 0
 
-    async def upsert_listings(self, listings: list[Listing]) -> int:
+    async def upsert_listings(self, listings: list[Listing], _updated_at: datetime) -> int:
         return len(listings)
 
-    async def capture_daily_snapshot(self, _source: str, _currency: str) -> int:
+    async def capture_daily_snapshot(
+        self, _source: str, _currency: str, _updated_at: datetime
+    ) -> int:
         self.snapshots += 1
         return 1
 

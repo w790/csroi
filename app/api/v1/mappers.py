@@ -18,6 +18,7 @@ _SORT_FIELDS = {
     CaseSort.unboxing_roi: SortField.unboxing_roi,
     CaseSort.roi_7d: SortField.roi_7d,
     CaseSort.roi_30d: SortField.roi_30d,
+    CaseSort.roi_60d: SortField.roi_60d,
     CaseSort.roi_90d: SortField.roi_90d,
 }
 
@@ -39,6 +40,7 @@ def to_summary(view: CaseView) -> CaseSummaryOut:
         unboxing_roi=_optional_ratio(view.unboxing_roi),
         roi_7d=_optional_ratio(view.roi_7d),
         roi_30d=_optional_ratio(view.roi_30d),
+        roi_60d=_optional_ratio(view.roi_60d),
         roi_90d=_optional_ratio(view.roi_90d),
         odds_valid=view.odds_valid,
         missing_prices=view.missing_prices,

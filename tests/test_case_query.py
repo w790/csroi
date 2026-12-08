@@ -1,6 +1,6 @@
 import asyncio
 from dataclasses import replace
-from datetime import UTC, date, datetime
+from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 from typing import cast
 
@@ -29,6 +29,7 @@ _view = CaseView(
     unboxing_roi=None,
     roi_7d=None,
     roi_30d=None,
+    roi_60d=None,
     roi_90d=None,
     odds_valid=False,
     missing_prices=0,
@@ -141,6 +142,15 @@ class _Prices:
         self.since = since
         return self._snapshots
 
+    async def snapshots_on_dates(
+        self, names: list[str], _source: str, _currency: str, dates: list[date]
+    ) -> dict[tuple[str, date], Decimal]:
+        return {
+            (row.market_hash_name, row.captured_on): row.price
+            for row in self._snapshots
+            if row.market_hash_name in names and row.captured_on in dates
+        }
+
 
 def _window(name: str, window: str, median: str | None) -> PriceWindow:
     return PriceWindow(
@@ -150,7 +160,9 @@ def _window(name: str, window: str, median: str | None) -> PriceWindow:
     )
 
 
-def _service(windows: tuple[PriceWindow, ...] = ()) -> CaseQueryService:
+def _service(
+    windows: tuple[PriceWindow, ...] = (), extra_snapshots: tuple[PriceSnapshot, ...] = ()
+) -> CaseQueryService:
     cheap, cheap_drops = _weapon_case(1, "Cheap")
     rich, rich_drops = _weapon_case(2, "Rich")
     unpriced, unpriced_drops = _weapon_case(3, "Unpriced")
@@ -176,10 +188,29 @@ def _service(windows: tuple[PriceWindow, ...] = ()) -> CaseQueryService:
             CatalogRepository,
             _Catalog([cheap, rich, unpriced], cheap_drops + rich_drops + unpriced_drops),
         ),
-        cast(PriceRepository, _Prices(listings, snapshots, list(windows))),
+        cast(PriceRepository, _Prices(listings, list(extra_snapshots) or snapshots, list(windows))),
         currency="USD",
         key_price=Decimal("2.49"),
     )
+
+
+def test_investing_roi_uses_exact_utc_dates() -> None:
+    today = datetime.now(UTC).date()
+    snapshots = tuple(
+        PriceSnapshot(
+            market_hash_name="Rich", price=Decimal(price), captured_on=today - timedelta(days=days)
+        )
+        for days, price in [(0, "12"), (30, "10"), (60, "15"), (89, "5")]
+    )
+    service = _service(
+        windows=(_window("Rich", "30d", "5"),),
+        extra_snapshots=snapshots,
+    )
+    view = asyncio.run(service.get_case(2))
+    assert view is not None
+    assert view.roi_30d == Decimal("0.2")
+    assert view.roi_60d == Decimal("-0.2")
+    assert view.roi_90d is None
 
 
 def test_list_sorts_by_roi_and_keeps_unpriced_last() -> None:

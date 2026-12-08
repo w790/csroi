@@ -11,6 +11,7 @@ class CaseSort(StrEnum):
     unboxing_roi = "unboxing_roi"
     roi_7d = "roi_7d"
     roi_30d = "roi_30d"
+    roi_60d = "roi_60d"
     roi_90d = "roi_90d"
 
 
@@ -41,6 +42,7 @@ class CaseSummaryOut(BaseModel):
     unboxing_roi: float | None
     roi_7d: float | None
     roi_30d: float | None
+    roi_60d: float | None
     roi_90d: float | None
     odds_valid: bool
     missing_prices: int

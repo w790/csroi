@@ -18,6 +18,7 @@ def _view() -> CaseView:
         unboxing_roi=Decimal("-0.73247352"),
         roi_7d=Decimal("0.1"),
         roi_30d=None,
+        roi_60d=None,
         roi_90d=None,
         odds_valid=True,
         missing_prices=0,

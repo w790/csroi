@@ -7,8 +7,6 @@ from enum import StrEnum
 from app.domain.constants import (
     SOURCE_SKINPORT,
     WEAPON_CASE_TYPE,
-    WINDOW_7D,
-    WINDOW_24H,
     WINDOW_30D,
     WINDOW_90D,
 )
@@ -16,7 +14,6 @@ from app.domain.names import price_candidates
 from app.domain.pricing import (
     choose_item_price,
     choose_listing_price,
-    investing_roi,
     resolve_wear_price,
 )
 from app.domain.roi import DropInput, UnboxingEvaluation, evaluate_unboxing, not_evaluated
@@ -25,6 +22,7 @@ from app.models.case import Case, CaseDrop
 from app.models.price import Price, PriceWindow
 from app.repositories.catalog import CatalogRepository
 from app.repositories.prices import PriceRepository
+from app.services.investing import InvestingPrices, load_investing_prices
 
 
 class SortField(StrEnum):
@@ -34,6 +32,7 @@ class SortField(StrEnum):
     unboxing_roi = "unboxing_roi"
     roi_7d = "roi_7d"
     roi_30d = "roi_30d"
+    roi_60d = "roi_60d"
     roi_90d = "roi_90d"
 
 
@@ -61,6 +60,7 @@ class CaseView:
     unboxing_roi: Decimal | None
     roi_7d: Decimal | None
     roi_30d: Decimal | None
+    roi_60d: Decimal | None
     roi_90d: Decimal | None
     odds_valid: bool
     missing_prices: int
@@ -98,6 +98,7 @@ _SORT_KEYS: dict[SortField, Callable[[CaseView], str | Decimal | None]] = {
     SortField.unboxing_roi: lambda view: view.unboxing_roi,
     SortField.roi_7d: lambda view: view.roi_7d,
     SortField.roi_30d: lambda view: view.roi_30d,
+    SortField.roi_60d: lambda view: view.roi_60d,
     SortField.roi_90d: lambda view: view.roi_90d,
 }
 
@@ -167,11 +168,15 @@ class CaseQueryService:
         listings = await self._prices.listings_for(names, SOURCE_SKINPORT, self._currency)
         windows = await self._prices.windows_for(names, SOURCE_SKINPORT, self._currency)
         floats = await self._catalog.float_ranges(sorted({drop.name for drop in drops}))
+        investing = await load_investing_prices(
+            self._prices, [case.market_hash_name for case in cases], self._currency
+        )
         return _Market(
             drops_by_case=_group_drops(cases, drops),
             listings=listings,
             windows=windows,
             floats=floats,
+            investing=investing,
         )
 
     def _build_view(self, case: Case, market: "_Market", *, include_drops: bool) -> CaseView:
@@ -179,7 +184,6 @@ class CaseQueryService:
         priced = [_price_drop(drop, market) for drop in ordered]
         case_price = market.listing_price(case.market_hash_name)
         evaluation = self._evaluate(case, priced, case_price)
-        current = market.investing_current_price(case.market_hash_name)
         return CaseView(
             id=case.id,
             name=case.name,
@@ -190,9 +194,10 @@ class CaseQueryService:
             key_price=self._key_price,
             expected_value=evaluation.expected_value,
             unboxing_roi=evaluation.roi,
-            roi_7d=investing_roi(current, market.sale_median(case.market_hash_name, WINDOW_7D)),
-            roi_30d=investing_roi(current, market.sale_median(case.market_hash_name, WINDOW_30D)),
-            roi_90d=investing_roi(current, market.sale_median(case.market_hash_name, WINDOW_90D)),
+            roi_7d=market.investing.roi(case.market_hash_name, 7),
+            roi_30d=market.investing.roi(case.market_hash_name, 30),
+            roi_60d=market.investing.roi(case.market_hash_name, 60),
+            roi_90d=market.investing.roi(case.market_hash_name, 90),
             odds_valid=evaluation.odds_valid,
             missing_prices=evaluation.missing_prices,
             prices_updated_at=market.listing_updated_at(case.market_hash_name),
@@ -228,6 +233,7 @@ class _Market:
     listings: dict[str, Price]
     windows: dict[tuple[str, str], PriceWindow]
     floats: dict[str, tuple[float | None, float | None]]
+    investing: InvestingPrices
 
     def listing_price(self, name: str) -> Decimal | None:
         row = self.listings.get(name)
@@ -247,12 +253,6 @@ class _Market:
         if row is None:
             return None
         return row.median_price
-
-    def investing_current_price(self, name: str) -> Decimal | None:
-        recent = self.sale_median(name, WINDOW_24H)
-        if recent is not None:
-            return recent
-        return self.listing_price(name)
 
     def listing_updated_at(self, name: str) -> datetime | None:
         row = self.listings.get(name)

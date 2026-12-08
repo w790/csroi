@@ -1,4 +1,5 @@
 import logging
+from datetime import UTC, datetime
 
 import httpx
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -35,8 +36,11 @@ class PriceSyncService:
         listings = await self._skinport.fetch_listings()
         if not listings:
             raise PriceSyncError("skinport вернул пустой список цен")
-        saved = await self._repository.upsert_listings(listings)
-        snapshots = await self._repository.capture_daily_snapshot(SOURCE_SKINPORT, self._currency)
+        updated_at = datetime.now(UTC)
+        saved = await self._repository.upsert_listings(listings, updated_at)
+        snapshots = await self._repository.capture_daily_snapshot(
+            SOURCE_SKINPORT, self._currency, updated_at
+        )
         await self._session.commit()
         logger.info("skinport listings=%s snapshots=%s", saved, snapshots)
 
