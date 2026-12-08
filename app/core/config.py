@@ -21,6 +21,7 @@ class Settings(BaseSettings):
     dmarket_api_key: SecretStr = SecretStr("")
     dmarket_secret_key: SecretStr = SecretStr("")
     dmarket_refresh_minutes: int = Field(default=10, ge=5)
+    steam_prices_enabled: bool = False
 
     key_price_usd: Decimal = Decimal("2.49")
     price_refresh_minutes: int = 5

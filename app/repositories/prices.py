@@ -2,19 +2,37 @@ from datetime import UTC, date, datetime
 from decimal import Decimal
 from typing import Any, cast
 
-from sqlalchemy import CursorResult, select, text
+from sqlalchemy import CursorResult, and_, select, text
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db.batching import chunks
-from app.domain.constants import SOURCE_SKINPORT
+from app.domain.constants import SOURCE_SKINPORT, WEAPON_CASE_TYPE
 from app.domain.records import Listing, SaleWindow
+from app.models.case import Case
 from app.models.price import Price, PriceSnapshot, PriceWindow
 
 
 class PriceRepository:
     def __init__(self, session: AsyncSession) -> None:
         self._session = session
+
+    async def case_name_to_refresh(self, source: str, currency: str) -> str | None:
+        stmt = (
+            select(Case.market_hash_name)
+            .outerjoin(
+                Price,
+                and_(
+                    Price.market_hash_name == Case.market_hash_name,
+                    Price.source == source,
+                    Price.currency == currency,
+                ),
+            )
+            .where(Case.crate_type == WEAPON_CASE_TYPE)
+            .order_by(Price.updated_at.asc().nulls_first(), Case.id)
+            .limit(1)
+        )
+        return await self._session.scalar(stmt)
 
     async def upsert_listings(
         self, listings: list[Listing], updated_at: datetime, source: str = SOURCE_SKINPORT

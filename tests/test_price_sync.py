@@ -100,6 +100,7 @@ def test_worker_tolerates_a_busy_event_loop(
     value = SecretStr("test" if configured else "")
     monkeypatch.setattr(settings, "dmarket_api_key", value)
     monkeypatch.setattr(settings, "dmarket_secret_key", value)
+    monkeypatch.setattr(settings, "steam_prices_enabled", configured)
 
     async def grace_times() -> dict[str, int]:
         scheduler = create_scheduler()
@@ -112,4 +113,5 @@ def test_worker_tolerates_a_busy_event_loop(
     expected = {"sync_prices", "sync_catalog", "sync_catalog_on_start"}
     if configured:
         expected.add("sync_dmarket")
+        expected.add("sync_steam")
     assert asyncio.run(grace_times()) == dict.fromkeys(expected, MISFIRE_GRACE_SECONDS)

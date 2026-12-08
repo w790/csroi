@@ -9,7 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import get_session
 from app.core.config import settings
-from app.domain.constants import SOURCE_DMARKET, SOURCE_SKINPORT
+from app.domain.constants import SOURCE_DMARKET, SOURCE_SKINPORT, SOURCE_STEAM
 from app.repositories.deals import deals_query
 
 router = APIRouter(prefix="/deals", tags=["deals"])
@@ -19,7 +19,7 @@ CENT = Decimal("0.01")
 class Marketplace(StrEnum):
     skinport = SOURCE_SKINPORT
     dmarket = SOURCE_DMARKET
-    steam = "steam"
+    steam = SOURCE_STEAM
 
 
 class DealOut(BaseModel):

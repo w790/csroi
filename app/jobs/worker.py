@@ -7,7 +7,13 @@ from apscheduler.schedulers.asyncio import AsyncIOScheduler
 
 from app.core.config import settings
 from app.core.logging import setup_logging
-from app.jobs.tasks import run_catalog_sync, run_dmarket_sync, run_price_sync
+from app.jobs.tasks import (
+    STEAM_REQUEST_INTERVAL_SECONDS,
+    run_catalog_sync,
+    run_dmarket_sync,
+    run_price_sync,
+    run_steam_sync,
+)
 
 logger = logging.getLogger(__name__)
 MISFIRE_GRACE_SECONDS = 300
@@ -57,6 +63,16 @@ def create_scheduler() -> AsyncIOScheduler:
         )
     elif settings.dmarket_api_key or settings.dmarket_secret_key:
         logger.warning("DMarket: задайте оба ключа для запуска сбора.")
+    if settings.steam_prices_enabled:
+        scheduler.add_job(
+            _log_failures(run_steam_sync),
+            "interval",
+            seconds=STEAM_REQUEST_INTERVAL_SECONDS,
+            next_run_time=datetime.now(UTC),
+            id="sync_steam",
+            max_instances=1,
+            coalesce=True,
+        )
     return scheduler
 
 

@@ -3,6 +3,7 @@ KIND_CRATE = "crate"
 
 SOURCE_SKINPORT = "skinport"
 SOURCE_DMARKET = "dmarket"
+SOURCE_STEAM = "steam"
 
 WINDOW_24H = "24h"
 WINDOW_7D = "7d"

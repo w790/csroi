@@ -54,6 +54,7 @@ services:
       DMARKET_API_KEY: ${DMARKET_API_KEY:-}
       DMARKET_SECRET_KEY: ${DMARKET_SECRET_KEY:-}
       DMARKET_REFRESH_MINUTES: ${DMARKET_REFRESH_MINUTES:-10}
+      STEAM_PRICES_ENABLED: ${STEAM_PRICES_ENABLED:-false}
     depends_on:
       postgres:
         condition: service_healthy
