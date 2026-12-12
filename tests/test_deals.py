@@ -1,9 +1,13 @@
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
+from unittest.mock import AsyncMock, Mock
 
+from fastapi.testclient import TestClient
 from sqlalchemy import create_engine
 from sqlalchemy.orm import Session
 
+from app.api.deps import get_session
+from app.main import app
 from app.models.price import Price
 from app.repositories.deals import deals_query
 
@@ -52,3 +56,18 @@ def test_deals_join_exact_fresh_quotes_and_filter_after_fee() -> None:
         assert result.estimated_proceeds == Decimal("90.00")
         assert result.estimated_spread == Decimal("10.00")
     engine.dispose()
+
+
+def test_deals_response_returns_roi_after_sale_fee() -> None:
+    now = datetime.now(UTC)
+    session = Mock(execute=AsyncMock(return_value=Mock()))
+    session.execute.return_value.tuples.return_value = [
+        ("Case A", Decimal("80"), Decimal("100.01"), now, now, Decimal("90"), Decimal("10"))
+    ]
+    app.dependency_overrides[get_session] = lambda: session
+    try:
+        response = TestClient(app).get("/api/v1/deals?sell_fee_pct=10")
+    finally:
+        app.dependency_overrides.pop(get_session)
+    assert response.status_code == 200
+    assert response.json()["deals"][0]["estimated_roi_pct"] == "12.50"

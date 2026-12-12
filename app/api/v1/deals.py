@@ -28,6 +28,7 @@ class DealOut(BaseModel):
     sell_listing_price: Decimal
     estimated_proceeds: Decimal
     estimated_spread: Decimal
+    estimated_roi_pct: Decimal
     buy_updated_at: datetime
     sell_updated_at: datetime
 
@@ -78,6 +79,7 @@ async def list_deals(
             sell_listing_price=sell_price,
             estimated_proceeds=proceeds.quantize(CENT),
             estimated_spread=spread.quantize(CENT),
+            estimated_roi_pct=(spread * 100 / buy_price).quantize(CENT),
             buy_updated_at=buy_at,
             sell_updated_at=sell_at,
         )
