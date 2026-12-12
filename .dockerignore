@@ -3,6 +3,7 @@
 **/__pycache__
 .pytest_cache
 .env
+.secrets/
 .git
 **/*.pyc
 .mypy_cache

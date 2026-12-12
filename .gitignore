@@ -3,6 +3,7 @@
 __pycache__/
 .pytest_cache/
 .env
+/.secrets/
 *.pyc
 .mypy_cache/
 /inventory.json
