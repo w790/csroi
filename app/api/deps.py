@@ -17,7 +17,7 @@ async def get_session() -> AsyncIterator[AsyncSession]:
 
 def get_case_query_service(session: AsyncSession = Depends(get_session)) -> CaseQueryService:
     catalog = CatalogRepository(session)
-    prices = PriceRepository(session)
+    prices = PriceRepository(session, cache_listings=True)
     return CaseQueryService(
         catalog,
         prices,

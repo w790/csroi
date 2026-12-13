@@ -6,6 +6,7 @@ from sqlalchemy import CursorResult, and_, select, text
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.cache.listing_prices import read_listings, store_listings
 from app.db.batching import chunks
 from app.domain.constants import SOURCE_SKINPORT, WEAPON_CASE_TYPE
 from app.domain.records import Listing, SaleWindow
@@ -14,8 +15,9 @@ from app.models.price import Price, PriceSnapshot, PriceWindow
 
 
 class PriceRepository:
-    def __init__(self, session: AsyncSession) -> None:
+    def __init__(self, session: AsyncSession, *, cache_listings: bool = False) -> None:
         self._session = session
+        self._cache_listings = cache_listings
 
     async def case_name_to_refresh(self, source: str, currency: str) -> str | None:
         stmt = (
@@ -149,6 +151,11 @@ class PriceRepository:
     ) -> dict[str, Price]:
         if not names:
             return {}
+        key = None
+        if self._cache_listings and source == SOURCE_SKINPORT:
+            key, cached = await read_listings(names, currency)
+            if cached is not None:
+                return cached
         found: dict[str, Price] = {}
         for batch in chunks(names, 1000):
             stmt = select(Price).where(
@@ -158,6 +165,8 @@ class PriceRepository:
             )
             for price in await self._session.scalars(stmt):
                 found[price.market_hash_name] = price
+        if key is not None:
+            await store_listings(key, found)
         return found
 
     async def windows_for(

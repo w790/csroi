@@ -4,6 +4,7 @@ from datetime import UTC, datetime
 
 import httpx
 
+from app.cache.listing_prices import invalidate_listings
 from app.cache.price_lock import acquire_price_lock, release_price_lock
 from app.cache.redis_client import get_redis
 from app.collectors.dmarket import DMarketClient
@@ -119,6 +120,7 @@ async def _sync_prices() -> None:
         repository = PriceRepository(session)
         service = PriceSyncService(skinport, repository, session, settings.skinport_currency)
         await service.sync()
+        await invalidate_listings()
 
 
 def _http_client() -> httpx.AsyncClient:

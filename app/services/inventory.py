@@ -37,7 +37,7 @@ async def assess_inventory(
             (name, item_id) for name, item_id in (await session.execute(query)).all()
         )
 
-    prices = PriceRepository(session)
+    prices = PriceRepository(session, cache_listings=True)
     listings = await prices.listings_for(names, SOURCE_SKINPORT, currency)
     windows = await prices.windows_for(names, SOURCE_SKINPORT, currency)
     positions = [
