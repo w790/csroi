@@ -19,6 +19,7 @@ dependencies = [
     "cryptography>=51.0.1",
     "aiogram>=3,<4",
     "gspread>=6,<7",
+    "rapidfuzz>=3,<4",
 ]
 
 [dependency-groups]

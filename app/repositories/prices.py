@@ -19,6 +19,14 @@ class PriceRepository:
         self._session = session
         self._cache_listings = cache_listings
 
+    async def listing_names(self, source: str, currency: str) -> list[str]:
+        stmt = (
+            select(Price.market_hash_name)
+            .where(Price.source == source, Price.currency == currency)
+            .order_by(Price.market_hash_name)
+        )
+        return list(await self._session.scalars(stmt))
+
     async def case_name_to_refresh(self, source: str, currency: str) -> str | None:
         stmt = (
             select(Case.market_hash_name)
