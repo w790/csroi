@@ -86,6 +86,16 @@ def _one_of_each() -> list[DropInput]:
     ]
 
 
+def test_unboxing_uses_supplied_odds_and_rejects_invalid_totals() -> None:
+    odds = {**TIER_ODDS, "Special": Decimal("0.0030"), "Covert": Decimal("0.0060")}
+    args = (_one_of_each(), Decimal("1"), Decimal("2.49"))
+    assert evaluate_unboxing(*args, odds=odds).probabilities["gold"] == Decimal("0.0030")
+    odds["Special"] = Decimal("0.0050")
+    assert not evaluate_unboxing(*args, odds=odds).odds_valid
+    del odds["Special"]
+    assert evaluate_unboxing(*args, odds=odds).roi is None
+
+
 def test_unboxing_expected_value_and_roi() -> None:
     evaluation = evaluate_unboxing(_one_of_each(), Decimal("1"), Decimal("2.49"))
     expected = (

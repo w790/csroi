@@ -1,7 +1,28 @@
-from sqlalchemy import Boolean, ForeignKey, Integer, String, Text, UniqueConstraint
+from decimal import Decimal
+
+from sqlalchemy import (
+    Boolean,
+    CheckConstraint,
+    ForeignKey,
+    Integer,
+    Numeric,
+    String,
+    Text,
+    UniqueConstraint,
+)
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db.base import Base
+
+
+class CaseOdds(Base):
+    __tablename__ = "case_odds"
+    __table_args__ = (
+        CheckConstraint("probability > 0 AND probability <= 1", name="ck_case_odds_range"),
+    )
+
+    tier: Mapped[str] = mapped_column(String(64), primary_key=True)
+    probability: Mapped[Decimal] = mapped_column(Numeric(7, 6))
 
 
 class Case(Base):

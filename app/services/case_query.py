@@ -172,6 +172,7 @@ class CaseQueryService:
             self._prices, [case.market_hash_name for case in cases], self._currency
         )
         return _Market(
+            odds=await self._catalog.case_odds(),
             drops_by_case=_group_drops(cases, drops),
             listings=listings,
             windows=windows,
@@ -183,7 +184,7 @@ class CaseQueryService:
         ordered = sorted(market.drops_by_case[case.id], key=_drop_sort_key)
         priced = [_price_drop(drop, market) for drop in ordered]
         case_price = market.listing_price(case.market_hash_name)
-        evaluation = self._evaluate(case, priced, case_price)
+        evaluation = self._evaluate(case, priced, case_price, market.odds)
         return CaseView(
             id=case.id,
             name=case.name,
@@ -209,11 +210,12 @@ class CaseQueryService:
         case: Case,
         priced: list["_PricedDrop"],
         case_price: Decimal | None,
+        odds: dict[str, Decimal],
     ) -> UnboxingEvaluation:
         if case.crate_type != WEAPON_CASE_TYPE:
             return not_evaluated()
         inputs = [_drop_input(item) for item in priced]
-        return evaluate_unboxing(inputs, case_price, self._key_price)
+        return evaluate_unboxing(inputs, case_price, self._key_price, odds=odds)
 
 
 def sort_views(views: list[CaseView], field: SortField, *, descending: bool) -> list[CaseView]:
@@ -229,6 +231,7 @@ def sort_views(views: list[CaseView], field: SortField, *, descending: bool) -> 
 
 @dataclass(frozen=True)
 class _Market:
+    odds: dict[str, Decimal]
     drops_by_case: dict[int, list[CaseDrop]]
     listings: dict[str, Price]
     windows: dict[tuple[str, str], PriceWindow]

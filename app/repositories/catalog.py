@@ -1,4 +1,5 @@
 from collections.abc import Callable, Hashable
+from decimal import Decimal
 from typing import Any
 
 from sqlalchemy import delete, func, select
@@ -9,7 +10,7 @@ from app.db.batching import chunks
 from app.domain.constants import KIND_CRATE, KIND_SKIN
 from app.domain.names import market_hash_name
 from app.domain.records import CrateRecord, SkinRecord
-from app.models.case import Case, CaseDrop
+from app.models.case import Case, CaseDrop, CaseOdds
 from app.models.item import Item
 
 
@@ -72,6 +73,10 @@ class CatalogRepository:
         for batch in chunks(rows, 500):
             await self._session.execute(pg_insert(CaseDrop), list(batch))
         return len(rows)
+
+    async def case_odds(self) -> dict[str, Decimal]:
+        rows = await self._session.execute(select(CaseOdds.tier, CaseOdds.probability))
+        return {tier: probability for tier, probability in rows}
 
     async def list_cases(self, crate_type: str | None) -> list[Case]:
         stmt = select(Case).order_by(Case.name)

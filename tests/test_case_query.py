@@ -7,7 +7,7 @@ from typing import cast
 from fastapi.testclient import TestClient
 
 from app.api.deps import get_case_query_service
-from app.domain.odds import SPECIAL_ODDS
+from app.domain.odds import SPECIAL_ODDS, TIER_ODDS
 from app.main import app
 from app.models.case import Case, CaseDrop
 from app.models.price import Price, PriceSnapshot, PriceWindow
@@ -97,6 +97,9 @@ def _price(name: str, amount: str) -> Price:
 
 
 class _Catalog:
+    async def case_odds(self) -> dict[str, Decimal]:
+        return {**TIER_ODDS, "Special": SPECIAL_ODDS}
+
     def __init__(self, cases: list[Case], drops: list[CaseDrop]) -> None:
         self._cases = cases
         self._drops = drops

@@ -1,3 +1,4 @@
+from collections.abc import Mapping
 from dataclasses import dataclass
 from decimal import Decimal
 
@@ -38,10 +39,14 @@ def evaluate_unboxing(
     drops: list[DropInput],
     case_price: Decimal | None,
     key_price: Decimal,
+    *,
+    odds: Mapping[str, Decimal] | None = None,
 ) -> UnboxingEvaluation:
     cost = _cost(case_price, key_price)
     _ensure_unique_names(drops)
-    probabilities = _probabilities(drops)
+    if odds is None:
+        odds = {**TIER_ODDS, "Special": SPECIAL_ODDS}
+    probabilities = _probabilities(drops, odds)
     if probabilities is None:
         return not_evaluated(cost)
     missing = sum(1 for drop in drops if drop.price is None)
@@ -68,31 +73,30 @@ def _ensure_unique_names(drops: list[DropInput]) -> None:
         raise ValueError("у предметов кейса должны быть уникальные имена")
 
 
-def _probabilities(drops: list[DropInput]) -> dict[str, Decimal] | None:
-    pools = _odds_pools(drops)
+def _probabilities(
+    drops: list[DropInput], odds: Mapping[str, Decimal]
+) -> dict[str, Decimal] | None:
+    pools = _odds_pools(drops, odds)
     if pools is None or not _pools_cover_whole_case(pools):
         return None
     probabilities: dict[str, Decimal] = {}
-    for odds, group in pools:
-        probabilities.update(_share(odds, group))
+    for probability, group in pools:
+        probabilities.update(_share(probability, group))
     return probabilities
 
 
-def _odds_pools(drops: list[DropInput]) -> list[tuple[Decimal, list[DropInput]]] | None:
-    if not drops:
-        return None
-    specials = [drop for drop in drops if drop.is_special]
+def _odds_pools(
+    drops: list[DropInput], odds: Mapping[str, Decimal]
+) -> list[tuple[Decimal, list[DropInput]]] | None:
     tiers: dict[str, list[DropInput]] = {}
     for drop in drops:
-        if drop.is_special:
-            continue
-        if drop.rarity not in TIER_ODDS:
+        tier = "Special" if drop.is_special else drop.rarity
+        if tier is None or tier not in odds or odds[tier] <= 0:
             return None
-        tiers.setdefault(drop.rarity, []).append(drop)
-    pools = [(TIER_ODDS[rarity], group) for rarity, group in tiers.items()]
-    if specials:
-        pools.append((SPECIAL_ODDS, specials))
-    return pools
+        tiers.setdefault(tier, []).append(drop)
+    if tiers.keys() != odds.keys():
+        return None
+    return [(odds[tier], group) for tier, group in tiers.items()]
 
 
 def _pools_cover_whole_case(pools: list[tuple[Decimal, list[DropInput]]]) -> bool:
