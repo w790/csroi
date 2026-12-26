@@ -11,6 +11,7 @@ from app.api.deps import get_session
 from app.core.config import settings
 from app.domain.constants import SOURCE_DMARKET, SOURCE_SKINPORT, SOURCE_STEAM
 from app.repositories.deals import deals_query
+from app.services.deals import map_deals
 
 router = APIRouter(prefix="/deals", tags=["deals"])
 CENT = Decimal("0.01")
@@ -22,15 +23,7 @@ class Marketplace(StrEnum):
     steam = SOURCE_STEAM
 
 
-class DealOut(BaseModel):
-    market_hash_name: str
-    buy_price: Decimal
-    sell_listing_price: Decimal
-    estimated_proceeds: Decimal
-    estimated_spread: Decimal
-    estimated_roi_pct: Decimal
-    buy_updated_at: datetime
-    sell_updated_at: datetime
+from app.schemas.deals import DealOut
 
 
 class DealsOut(BaseModel):
@@ -72,25 +65,7 @@ async def list_deals(
         as_of=now,
         limit=limit,
     )
-    deals = [
-        DealOut(
-            market_hash_name=name,
-            buy_price=buy_price,
-            sell_listing_price=sell_price,
-            estimated_proceeds=proceeds.quantize(CENT),
-            estimated_spread=spread.quantize(CENT),
-            estimated_roi_pct=(spread * 100 / buy_price).quantize(CENT),
-            buy_updated_at=buy_at,
-            sell_updated_at=sell_at,
-        )
-        for name, buy_price, sell_price, buy_at, sell_at, proceeds, spread in (
-            await session.execute(stmt)
-        ).tuples()
-        if buy_price is not None
-        and sell_price is not None
-        and proceeds is not None
-        and spread is not None
-    ]
+    deals = map_deals((await session.execute(stmt)).tuples())
     return DealsOut(
         buy_from=buy_from,
         sell_on=sell_on,

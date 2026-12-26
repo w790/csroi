@@ -13,4 +13,6 @@ router = APIRouter(prefix="/inventory", tags=["inventory"])
 async def create_snapshot(
     payload: SteamInventory, session: AsyncSession = Depends(get_session)
 ) -> InventoryOut:
-    return await assess_inventory(payload, session, settings.skinport_currency)
+    result = await assess_inventory(payload, session, settings.skinport_currency)
+    await session.commit()
+    return result

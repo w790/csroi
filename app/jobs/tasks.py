@@ -118,8 +118,9 @@ async def _sync_prices() -> None:
             settings.skinport_currency,
         )
         repository = PriceRepository(session)
-        service = PriceSyncService(skinport, repository, session, settings.skinport_currency)
+        service = PriceSyncService(skinport, repository, settings.skinport_currency)
         await service.sync()
+        await session.commit()
         await invalidate_listings()
 
 

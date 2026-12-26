@@ -31,7 +31,9 @@ async def search_items(
     session: Annotated[AsyncSession, Depends(get_session)],
     limit: Annotated[int, Query(ge=1, le=50)] = 10,
 ) -> list[ItemMatchOut]:
-    names = await PriceRepository(session).listing_names(SOURCE_SKINPORT, settings.skinport_currency)
+    names = await PriceRepository(session).listing_names(
+        SOURCE_SKINPORT, settings.skinport_currency
+    )
     matches = await run_in_threadpool(search_names, q, names, limit)
     return [ItemMatchOut(market_hash_name=name, score=score) for name, score in matches]
 
