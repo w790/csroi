@@ -25,12 +25,16 @@ class PriceSyncService:
     ) -> None:
         self._skinport = skinport
         self._repository = repository
-        self._currency = currency_or_session if isinstance(currency_or_session, str) else currency
-        if self._currency is None:
+        self._legacy_session = None if isinstance(currency_or_session, str) else currency_or_session
+        resolved_currency = currency_or_session if isinstance(currency_or_session, str) else currency
+        if resolved_currency is None:
             raise ValueError("currency is required")
+        self._currency = resolved_currency
 
     async def sync(self) -> None:
         await self._save_listings_and_snapshot()
+        if self._legacy_session is not None:
+            await self._legacy_session.commit()
         await self._save_windows_if_available()
 
     async def _save_listings_and_snapshot(self) -> None:
@@ -51,4 +55,6 @@ class PriceSyncService:
             logger.exception("skinport history skipped, listings and snapshot are already saved")
             return
         saved = await self._repository.upsert_windows(windows)
+        if self._legacy_session is not None:
+            await self._legacy_session.commit()
         logger.info("skinport windows=%s", saved)

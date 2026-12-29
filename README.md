@@ -72,6 +72,9 @@ uv run python -m app.jobs.worker
 
 ## Ручки
 
+Для проверки по ТЗ доступны `GET /api/cases`, `GET /api/deals` и `POST /api/inventory`.
+Они используют те же обработчики, параметры и формат ответа, что и версии с `/api/v1`.
+
 - `GET /api/v1/health` — состояние базы и Redis. Без базы ручка отвечает 503. Без Redis отвечает 200 со статусом `degraded`, потому что API читает только Postgres.
 - `GET /api/v1/cases` — список кейсов. Параметры: `crate_type` (по умолчанию `Case`), `sort` (`name`, `case_price`, `expected_value`, `unboxing_roi`, `roi_7d`, `roi_30d`, `roi_60d`, `roi_90d`) и `order` (`asc` или `desc`). Кейсы без значения в поле сортировки идут в конце.
 - `GET /api/v1/items/investing-roi?market_hash_name=Prisma%20Case` — изменение цены предмета за 30, 60 и 90 дней. Принимает точное рыночное имя, включая износ для скинов.
