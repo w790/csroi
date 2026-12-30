@@ -20,6 +20,7 @@ dependencies = [
     "aiogram>=3,<4",
     "gspread>=6,<7",
     "rapidfuzz>=3,<4",
+    "python-multipart>=0.0.20",
 ]
 
 [dependency-groups]
@@ -66,7 +67,7 @@ ignore_missing_imports = true
 exclude = ["\\.venv", "scripts/probes", "tests"]
 
 [tool.deptry.per_rule_ignores]
-DEP002 = ["uvicorn", "asyncpg", "brotli"]
+DEP002 = ["uvicorn", "asyncpg", "brotli", "python-multipart"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

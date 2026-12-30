@@ -51,8 +51,12 @@ uv run python -m scripts.export_inventory ВАШ_STEAMID64
 curl.exe -H "Content-Type: application/json" --data-binary "@inventory.json" http://localhost:8001/api/v1/inventory
 ```
 
-Для стандартного порта замените `8001` на `8000`. Через Swagger тот же JSON можно
-вставить в тело запроса `POST /api/v1/inventory`.
+Для стандартного порта замените `8001` на `8000`. В Swagger (`/docs`) откройте
+`POST /api/inventory/upload`, нажмите **Try it out**, выберите `inventory.json`
+в поле `file` и нажмите **Execute**. Файл должен содержать полный инвентарь
+в UTF-8 размером до 32 МиБ. Маршрут также доступен по `/api/v1/inventory/upload`.
+Для отправки JSON прямо в теле запроса используйте `POST /api/inventory` или
+`POST /api/v1/inventory`. Каждый успешный импорт создаёт один снимок оценки.
 API объединяет предметы по точному `market_hash_name` и использует сохранённые цены Skinport:
 медиану продаж за 30 дней, затем за 90 дней, затем цену лота. `priced_value` — стоимость
 оценённых позиций, а `unpriced_quantity` — количество предметов без цены.
