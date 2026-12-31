@@ -1,6 +1,6 @@
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
-from unittest.mock import AsyncMock, Mock
+from unittest.mock import AsyncMock, Mock, patch
 
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine
@@ -61,13 +61,37 @@ def test_deals_join_exact_fresh_quotes_and_filter_after_fee() -> None:
 def test_deals_response_returns_roi_after_sale_fee() -> None:
     now = datetime.now(UTC)
     session = Mock(execute=AsyncMock(return_value=Mock()))
-    session.execute.return_value.tuples.return_value = [
+    session.execute.return_value.tuples.return_value.all.return_value = [
         ("Case A", Decimal("80"), Decimal("100.01"), now, now, Decimal("90"), Decimal("10"))
     ]
     app.dependency_overrides[get_session] = lambda: session
     try:
-        response = TestClient(app).get("/api/v1/deals?sell_fee_pct=10")
+        response = TestClient(app).get("/api/v1/deals?sell_on=dmarket&sell_fee_pct=10")
     finally:
         app.dependency_overrides.pop(get_session)
     assert response.status_code == 200
     assert response.json()["deals"][0]["estimated_roi_pct"] == "12.50"
+    assert response.json()["empty_reason"] is None
+
+
+def test_empty_deals_distinguish_missing_quotes_from_unprofitable_pairs() -> None:
+    now = datetime.now(UTC)
+    session = Mock(execute=AsyncMock(return_value=Mock()))
+    result = session.execute.return_value.tuples.return_value.all
+    app.dependency_overrides[get_session] = lambda: session
+    try:
+        with patch("app.api.v1.deals.steam_retry_after_seconds", return_value=650):
+            client = TestClient(app)
+            result.return_value = []
+            missing = client.get("/api/deals").json()
+            assert missing["empty_reason"] == "no_comparable_quotes"
+            assert missing["steam_retry_after_seconds"] == 650
+            result.return_value = [
+                ("Case", Decimal("10"), Decimal("9"), now, now, Decimal("9"), Decimal("-1"))
+            ]
+            loss = client.get("/api/deals?sell_on=dmarket").json()
+            assert loss["deals"] == []
+            assert loss["empty_reason"] == "no_positive_spread"
+            assert loss["steam_retry_after_seconds"] is None
+    finally:
+        app.dependency_overrides.pop(get_session)

@@ -16,6 +16,7 @@ def deals_query(
     since: datetime,
     as_of: datetime,
     limit: int,
+    positive_only: bool = True,
 ) -> Select[
     str, Decimal | None, Decimal | None, datetime, datetime, Decimal | None, Decimal | None
 ]:
@@ -25,7 +26,7 @@ def deals_query(
     fee = func.ceil(sell.min_price * sell_fee_pct) / Decimal(100)
     proceeds = (sell.min_price - fee).label("estimated_proceeds")
     spread = (proceeds - buy.min_price).label("estimated_spread")
-    return (
+    stmt = (
         select(
             buy.market_hash_name,
             buy.min_price.label("buy_price"),
@@ -47,8 +48,8 @@ def deals_query(
             or_(sell.quantity > 0, sell.quantity.is_(None)),
             buy.updated_at.between(since, as_of),
             sell.updated_at.between(since, as_of),
-            spread > 0,
         )
         .order_by(spread.desc(), buy.market_hash_name)
         .limit(limit)
     )
+    return stmt.where(spread > 0) if positive_only else stmt

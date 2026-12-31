@@ -16,6 +16,8 @@ def map_deals(
     for name, buy_price, sell_price, buy_at, sell_at, proceeds, spread in rows:
         if buy_price is None or sell_price is None or proceeds is None or spread is None:
             continue
+        if spread <= 0:
+            continue
         deals.append(
             DealOut(
                 market_hash_name=name,

@@ -7,6 +7,7 @@ import httpx
 from app.cache.listing_prices import invalidate_listings
 from app.cache.price_lock import acquire_price_lock, release_price_lock
 from app.cache.redis_client import get_redis
+from app.cache.steam_limit import COOLDOWN_MARKER, STEAM_REQUEST_INTERVAL_SECONDS, STEAM_SLOT_KEY
 from app.collectors.dmarket import DMarketClient
 from app.collectors.sources import BymykelClient, SkinportClient
 from app.collectors.steam import SteamRateLimited, fetch_steam_listing
@@ -22,8 +23,6 @@ from app.services.price_sync import PriceSyncService
 logger = logging.getLogger(__name__)
 _catalog_lock = asyncio.Lock()
 _price_lock = asyncio.Lock()
-STEAM_REQUEST_INTERVAL_SECONDS = 30
-_STEAM_SLOT_KEY = "limits:steam-priceoverview"
 
 
 async def run_catalog_sync() -> dict[str, int]:
@@ -61,7 +60,7 @@ async def run_dmarket_sync() -> None:
 
 async def run_steam_sync() -> None:
     redis = get_redis()
-    if not await redis.set(_STEAM_SLOT_KEY, "1", nx=True, ex=STEAM_REQUEST_INTERVAL_SECONDS):
+    if not await redis.set(STEAM_SLOT_KEY, "1", nx=True, ex=STEAM_REQUEST_INTERVAL_SECONDS):
         return
     async with SessionLocal() as session:
         name = await PriceRepository(session).case_name_to_refresh(SOURCE_STEAM, "USD")
@@ -71,7 +70,7 @@ async def run_steam_sync() -> None:
         async with httpx.AsyncClient(timeout=15) as client:
             listing = await fetch_steam_listing(client, name)
     except SteamRateLimited as exc:
-        await redis.set(_STEAM_SLOT_KEY, "1", ex=exc.cooldown_seconds)
+        await redis.set(STEAM_SLOT_KEY, COOLDOWN_MARKER, ex=exc.cooldown_seconds)
         logger.warning("%s", exc)
         return
     async with SessionLocal() as session:

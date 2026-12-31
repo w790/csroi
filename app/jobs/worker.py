@@ -5,10 +5,10 @@ from datetime import UTC, datetime
 
 from apscheduler.schedulers.asyncio import AsyncIOScheduler
 
+from app.cache.steam_limit import STEAM_REQUEST_INTERVAL_SECONDS
 from app.core.config import settings
 from app.core.logging import setup_logging
 from app.jobs.tasks import (
-    STEAM_REQUEST_INTERVAL_SECONDS,
     run_catalog_sync,
     run_dmarket_sync,
     run_price_sync,
