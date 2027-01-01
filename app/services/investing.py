@@ -22,9 +22,9 @@ class InvestingPrices:
 
 
 async def load_investing_prices(
-    repository: PriceRepository, names: list[str], currency: str
+    repository: PriceRepository, names: list[str], currency: str, *, as_of: date | None = None
 ) -> InvestingPrices:
-    today = datetime.now(UTC).date()
-    dates = [today - timedelta(days=days) for days in (0, *PERIODS)]
+    end_date = as_of or datetime.now(UTC).date()
+    dates = [end_date - timedelta(days=days) for days in (0, *PERIODS)]
     prices = await repository.snapshots_on_dates(names, SOURCE_SKINPORT, currency, dates)
-    return InvestingPrices(today, prices)
+    return InvestingPrices(end_date, prices)
